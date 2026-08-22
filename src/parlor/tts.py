@@ -50,7 +50,11 @@ class ONNXBackend(TTSBackend):
         self.sample_rate = 24000
 
     def generate(self, text: str, voice: str = "af_heart", speed: float = 1.1) -> np.ndarray:
-        pcm, _sr = self._model.create(text, voice=voice, speed=speed)
+        # local patch: pass the espeak language matching the voice. kokoro-onnx
+        # defaults to en-us, which phonemizes Spanish text with English phonemes
+        # (English accent). e*=es, p*=pt-br per Kokoro voice naming.
+        lang = {"e": "es", "p": "pt-br"}.get(voice[:1], "en-us")
+        pcm, _sr = self._model.create(text, voice=voice, speed=speed, lang=lang)
         return pcm
 
 
