@@ -33,6 +33,8 @@ MODEL = os.environ.get("MODEL", "e4b").lower()
 
 PORT = int(os.environ.get("LLAMA_PORT", "8081"))
 URL = os.environ.get("LLAMA_SERVER_URL", "")  # set to use an external server
+# local patch: honor a reverse-proxy subpath in LLAMA_SERVER_URL
+BASE_PATH = "" if not URL else "/" + URL.split("//", 1)[-1].partition("/")[2].rstrip("/")
 CTX = int(os.environ.get("LLAMA_CTX", "16384"))
 TEMPERATURE = float(os.environ.get("TEMPERATURE", "0.7"))
 
@@ -68,7 +70,8 @@ def model_label() -> str:
 
 def host_port() -> tuple[str, int]:
     if URL:
-        host, _, port = URL.split("//")[-1].partition(":")
+        # local patch: strip any path (reverse-proxy subpath) before splitting
+        host, _, port = URL.split("//")[-1].partition("/")[0].partition(":")
         return host, int(port or 80)
     return "127.0.0.1", PORT
 
@@ -152,7 +155,7 @@ def start() -> None:
             raise RuntimeError(f"llama-server exited with code {_proc.returncode}")
         try:
             conn = _connect(timeout=2)
-            conn.request("GET", "/health")
+            conn.request("GET", BASE_PATH + "/health")
             ok = conn.getresponse().status == 200
             conn.close()
             if ok:
@@ -197,7 +200,7 @@ def chat_blocking(messages: list, max_tokens: int,
                   json_schema: dict | None = None) -> str:
     """Non-streaming request; returns the message content ('' on discard)."""
     conn = _connect(timeout=300)
-    conn.request("POST", "/v1/chat/completions",
+    conn.request("POST", BASE_PATH + "/v1/chat/completions",
                  json.dumps(_chat_body(messages, max_tokens, stream=False,
                                        temperature=temperature,
                                        json_schema=json_schema)),
@@ -225,7 +228,7 @@ class ChatStream:
         # self.conn is published before the request is sent, so a cancel()
         # landing mid-upload still tears the socket down.
         self.conn = _connect(timeout=300)
-        self.conn.request("POST", "/v1/chat/completions", json.dumps(self.body),
+        self.conn.request("POST", BASE_PATH + "/v1/chat/completions", json.dumps(self.body),
                           {"Content-Type": "application/json"})
         resp = self.conn.getresponse()
         if resp.status != 200:
