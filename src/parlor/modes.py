@@ -13,6 +13,7 @@ each utterance, with a UI escape hatch (the client's mode chip sends
 set_mode directly).
 """
 
+import os
 from dataclasses import dataclass
 
 
@@ -27,10 +28,14 @@ class Mode:
     tts_voice: str            # per-mode Kokoro voice (carries the language)
 
 
+# local patch: conversation voice from PARLOR_TTS_VOICE — voice is
+# configuration, not source. Default ef_dora (Spanish female).
+_CONVERSATION_VOICE = os.environ.get("PARLOR_TTS_VOICE", "ef_dora")
+
 MODES = {m.name: m for m in [
     Mode("conversation", uses_smart_turn=True, allows_delegation=True,
          wants_camera=True, wants_time_note=True, speaks_fallback=True,
-         tts_voice="af_heart"),
+         tts_voice=_CONVERSATION_VOICE),
     # An interpreter waits only for a short silence, never for a "complete
     # thought" — a mid-sentence thinking pause must not stall translation —
     # and never mixes research or camera chatter into the rendering. No time

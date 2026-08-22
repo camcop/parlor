@@ -57,6 +57,14 @@ SYSTEM_PROMPT = (
     "(echo), don't answer it — briefly ask what they'd like to talk about."
 )
 
+# local patch: persona from file when PARLOR_PERSONA_FILE is set and
+# readable, so the persona is configuration rather than source. Falls back
+# to the built-in persona above.
+_PERSONA_FILE = os.environ.get("PARLOR_PERSONA_FILE", "")
+if _PERSONA_FILE and Path(_PERSONA_FILE).is_file():
+    SYSTEM_PROMPT = Path(_PERSONA_FILE).read_text(encoding="utf-8").strip()
+    print(f"Persona loaded from {_PERSONA_FILE}")
+
 # The model's replies are pure speech: it never emits control markup.
 # Actions (timers, mode switches, research) are decided by a separate
 # grammar-forced request — see actions.py for the measured rationale.
